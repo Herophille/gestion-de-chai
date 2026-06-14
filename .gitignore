@@ -1,0 +1,22 @@
+# Dépendances
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Base de données (données locales, ne pas versionner)
+data/
+
+# Build frontend
+server/public/
+
+# Environnement
+.env
+.env.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
