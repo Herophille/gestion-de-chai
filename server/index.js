@@ -14,6 +14,7 @@ app.use('/api/produits',    require('./routes/produits'));
 app.use('/api/emplacements',require('./routes/emplacements'));
 app.use('/api/operations',  require('./routes/operations'));
 app.use('/api/ref',         require('./routes/ref'));
+app.use('/api/cuvees',      require('./routes/cuvees'));
 
 // Serve built frontend in production
 const publicDir = path.join(__dirname, 'public');

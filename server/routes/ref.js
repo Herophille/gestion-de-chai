@@ -4,16 +4,16 @@ const db = require('../db/database');
 
 // GET /api/ref          → tous les types
 // GET /api/ref/:type    → valeurs d'un type
-router.get('/:type?', (req, res) => {
-  if (req.params.type) {
-    res.json(db.prepare(
-      'SELECT id, valeur FROM ref_valeur WHERE type = ? ORDER BY valeur'
-    ).all(req.params.type));
-  } else {
-    res.json(db.prepare(
-      'SELECT type, valeur FROM ref_valeur ORDER BY type, valeur'
-    ).all());
-  }
+router.get('/', (_req, res) => {
+  res.json(db.prepare(
+    'SELECT type, valeur FROM ref_valeur ORDER BY type, valeur'
+  ).all());
+});
+
+router.get('/:type', (req, res) => {
+  res.json(db.prepare(
+    'SELECT id, valeur FROM ref_valeur WHERE type = ? ORDER BY valeur'
+  ).all(req.params.type));
 });
 
 router.post('/', (req, res) => {

@@ -1,55 +1,48 @@
-import { useState, useEffect } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { ToastProvider } from './toast';
+import Layout from './components/Layout';
 
-function App() {
-  const [contenants, setContenants] = useState([])
-  const [loading, setLoading]       = useState(true)
-  const [error, setError]           = useState(null)
+import Dashboard    from './pages/Dashboard';
+import FutsList     from './pages/futs/FutsList';
+import FutDetail    from './pages/futs/FutDetail';
+import FutForm      from './pages/futs/FutForm';
+import ProduitsList from './pages/produits/ProduitsList';
+import ProduitForm  from './pages/produits/ProduitForm';
+import Entonnage    from './pages/operations/Entonnage';
+import Transfert    from './pages/operations/Transfert';
+import Deplacement  from './pages/operations/Deplacement';
+import Assemblage   from './pages/operations/Assemblage';
+import Inventaire   from './pages/operations/Inventaire';
+import OperationsList from './pages/operations/OperationsList';
+import CuveesList   from './pages/cuvees/CuveesList';
+import CuveeDetail  from './pages/cuvees/CuveeDetail';
+import Parametres   from './pages/parametres/Parametres';
 
-  useEffect(() => {
-    fetch('/api/contenants')
-      .then(r => r.json())
-      .then(data => { setContenants(data); setLoading(false) })
-      .catch(e  => { setError(e.message); setLoading(false) })
-  }, [])
-
-  if (loading) return <p>Chargement…</p>
-  if (error)   return <p style={{ color: 'red' }}>Erreur : {error}</p>
-
+export default function App() {
   return (
-    <div style={{ fontFamily: 'sans-serif', padding: '2rem' }}>
-      <h1>Gestion de chai</h1>
-      <h2>Fûts ({contenants.length})</h2>
-      {contenants.length === 0
-        ? <p>Aucun fût enregistré.</p>
-        : (
-          <table border="1" cellPadding="6" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr>
-                <th>N°</th><th>Contenance</th><th>Vol. actuel</th>
-                <th>°TAV</th><th>Emplacement</th><th>État</th>
-              </tr>
-            </thead>
-            <tbody>
-              {contenants.map(c => (
-                <tr key={c.id}>
-                  <td>{c.numero}</td>
-                  <td>{c.contenance} L</td>
-                  <td>{c.volume_actuel} L</td>
-                  <td>{c.degre_actuel ?? '—'}</td>
-                  <td>
-                    {c.salle
-                      ? `${c.salle} / ${c.rangee} / ${c.etage} / ${c.num_emplacement}`
-                      : '—'}
-                  </td>
-                  <td>{c.etat}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )
-      }
-    </div>
-  )
+    <BrowserRouter>
+      <ToastProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index                             element={<Dashboard />} />
+            <Route path="futs"                       element={<FutsList />} />
+            <Route path="futs/nouveau"               element={<FutForm />} />
+            <Route path="futs/:id"                   element={<FutDetail />} />
+            <Route path="futs/:id/modifier"          element={<FutForm />} />
+            <Route path="produits"                   element={<ProduitsList />} />
+            <Route path="produits/nouveau"           element={<ProduitForm />} />
+            <Route path="operations"                 element={<OperationsList />} />
+            <Route path="operations/entonnage"       element={<Entonnage />} />
+            <Route path="operations/transfert"       element={<Transfert />} />
+            <Route path="operations/deplacement"     element={<Deplacement />} />
+            <Route path="operations/assemblage"      element={<Assemblage />} />
+            <Route path="operations/inventaire"      element={<Inventaire />} />
+            <Route path="cuvees"                     element={<CuveesList />} />
+            <Route path="cuvees/:id"                 element={<CuveeDetail />} />
+            <Route path="parametres"                 element={<Parametres />} />
+          </Route>
+        </Routes>
+      </ToastProvider>
+    </BrowserRouter>
+  );
 }
-
-export default App

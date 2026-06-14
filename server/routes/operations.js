@@ -1,6 +1,18 @@
 const express = require('express');
-const router = express.Router();
-const db = require('../db/database');
+const router  = express.Router();
+const db      = require('../db/database');
+const ops     = require('../lib/operations');
+
+function wrap(fn) {
+  return (req, res) => {
+    try {
+      const result = fn(req.body);
+      res.status(201).json(result);
+    } catch (e) {
+      res.status(e.status ?? 500).json({ error: e.message });
+    }
+  };
+}
 
 router.get('/', (_req, res) => {
   res.json(db.prepare(`
@@ -17,42 +29,24 @@ router.get('/:id', (req, res) => {
   if (!operation) return res.status(404).json({ error: 'Opération introuvable' });
 
   const lignes = db.prepare(`
-    SELECT lo.*, c.numero AS numero_contenant
+    SELECT lo.*,
+           c.numero AS numero_contenant,
+           ea.salle AS salle_avant, ea.rangee AS rangee_avant, ea.etage AS etage_avant, ea.numero AS num_avant,
+           ep.salle AS salle_apres, ep.rangee AS rangee_apres, ep.etage AS etage_apres, ep.numero AS num_apres
     FROM ligne_operation lo
     JOIN contenant c ON c.id = lo.contenant_id
+    LEFT JOIN emplacement ea ON ea.id = lo.emplacement_avant_id
+    LEFT JOIN emplacement ep ON ep.id = lo.emplacement_apres_id
     WHERE lo.operation_id = ?
   `).all(req.params.id);
 
   res.json({ ...operation, lignes });
 });
 
-// Toutes les opérations sont créées en transaction pour garantir la cohérence
-router.post('/', (req, res) => {
-  const { type, date_op, operateur, cuvee_id, note, lignes = [] } = req.body;
-
-  const creerOperation = db.transaction(() => {
-    const op = db.prepare(`
-      INSERT INTO operation (type, date_op, operateur, cuvee_id, note)
-      VALUES (?,?,?,?,?)
-    `).run(type, date_op ?? new Date().toISOString(), operateur, cuvee_id, note);
-
-    const opId = op.lastInsertRowid;
-
-    for (const l of lignes) {
-      db.prepare(`
-        INSERT INTO ligne_operation
-          (operation_id, contenant_id, produit_id, volume, degre, sens,
-           emplacement_avant_id, emplacement_apres_id)
-        VALUES (?,?,?,?,?,?,?,?)
-      `).run(opId, l.contenant_id, l.produit_id, l.volume, l.degre, l.sens,
-             l.emplacement_avant_id, l.emplacement_apres_id);
-    }
-
-    return opId;
-  });
-
-  const id = creerOperation();
-  res.status(201).json({ id });
-});
+router.post('/entonnage',  wrap(ops.entonnage));
+router.post('/transfert',  wrap(ops.transfert));
+router.post('/deplacement',wrap(ops.deplacement));
+router.post('/assemblage', wrap(ops.assemblage));
+router.post('/inventaire', wrap(ops.inventaire));
 
 module.exports = router;
