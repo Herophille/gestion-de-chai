@@ -5,9 +5,16 @@ server/node_modules/
 
 # Base de données (données locales, ne pas versionner)
 data/
+server/*.db
+server/*.db-shm
+server/*.db-wal
 
 # Build frontend
+client/dist/
 server/public/
+
+# Lock files alternatifs
+package-lock.json
 
 # Environnement
 .env

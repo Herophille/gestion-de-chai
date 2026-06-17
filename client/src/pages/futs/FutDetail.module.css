@@ -1,0 +1,198 @@
+.page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-8);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: var(--c-ink-muted);
+  font-size: var(--text-sm);
+}
+
+/* ── Header ── */
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-6);
+  margin-bottom: var(--sp-6);
+}
+
+.headerLeft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--text-xs);
+  color: var(--c-ink-muted);
+}
+
+.breadcrumb a {
+  color: var(--c-ink-muted);
+}
+
+.breadcrumb a:hover {
+  color: var(--c-primary);
+  text-decoration: none;
+}
+
+.headerMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.futNumero {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--c-ink);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+/* ── Body grid ── */
+.body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-6);
+  margin-bottom: var(--sp-6);
+}
+
+@media (max-width: 900px) {
+  .body { grid-template-columns: 1fr; }
+}
+
+/* ── Metrics card ── */
+.metricsCard {
+  height: 100%;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.metric {
+  padding: var(--sp-5) var(--sp-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  border-right: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.metric:nth-child(2n) { border-right: none; }
+.metric:nth-child(3), .metric:nth-child(4) { border-bottom: none; }
+
+.metricHighlight {
+  background: var(--c-primary-surface);
+}
+
+.metricLabel {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--c-ink-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.metricValue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--c-ink);
+  letter-spacing: -0.02em;
+}
+
+.metricUnit {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--c-ink-muted);
+  letter-spacing: 0;
+}
+
+.fillSection {
+  padding: var(--sp-4) var(--sp-6) var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.fillLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fillBarWrap {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.fillPct {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--c-ink);
+  min-width: 52px;
+  text-align: right;
+}
+
+/* ── Char list ── */
+.dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.dlRow {
+  display: flex;
+  gap: var(--sp-4);
+}
+
+.dlTerm {
+  min-width: 160px;
+  font-size: var(--text-sm);
+  color: var(--c-ink-muted);
+  flex-shrink: 0;
+}
+
+.dlDef {
+  font-size: var(--text-sm);
+  color: var(--c-ink);
+  font-weight: 500;
+}
+
+/* ── Tabs section ── */
+.tabsSection {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  box-shadow: var(--sh-sm);
+  overflow: hidden;
+}
+
+.tabContent {
+  min-height: 200px;
+}

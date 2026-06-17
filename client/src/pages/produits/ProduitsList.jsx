@@ -1,80 +1,55 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { produits } from '../../api';
 
+const fmt = (n, d = 2) => n?.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) ?? '—';
+
 export default function ProduitsList() {
-  const [rows, setRows]     = useState([]);
+  const navigate = useNavigate();
+  const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
 
-  useEffect(() => { produits.list().then(d => { setRows(d); setLoading(false); }); }, []);
-
-  const filtered = rows.filter(r => {
-    const q = search.toLowerCase();
-    return !q
-      || (r.nature ?? '').toLowerCase().includes(q)
-      || (r.origine ?? '').toLowerCase().includes(q)
-      || (r.distillerie ?? '').toLowerCase().includes(q)
-      || (r.num_lot ?? '').toLowerCase().includes(q);
-  });
+  useEffect(() => { produits.list().then(setList).catch(() => {}).finally(() => setLoading(false)); }, []);
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <h1>Produits</h1>
-        <Link to="/produits/nouveau" className="btn btn-primary">+ Nouveau lot</Link>
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: 'var(--sp-8)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--sp-6)' }}>
+        <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, letterSpacing: '-0.02em' }}>Produits</h1>
+        <Link to="/produits/nouveau" className="btn btn-primary btn-sm">+ Nouveau produit</Link>
       </div>
-
-      <div className="search-bar">
-        <input
-          placeholder="Rechercher par nature, origine, distillerie, lot…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
-        <span className="text-muted">{filtered.length} lot{filtered.length !== 1 ? 's' : ''}</span>
-      </div>
-
       <div className="card">
-        {loading ? (
-          <div className="spinner">Chargement…</div>
-        ) : filtered.length === 0 ? (
-          <div className="empty"><p>Aucun lot enregistré.</p></div>
+        {loading ? <div style={{ padding: 'var(--sp-8)', textAlign: 'center', color: 'var(--c-ink-muted)', fontSize: 'var(--text-sm)' }}>Chargement…</div>
+        : !list.length ? (
+          <div className="empty-state">
+            <p className="empty-state-title">Aucun produit</p>
+            <p className="empty-state-desc">Ajoutez un premier lot de spiritueux pour commencer.</p>
+            <Link to="/produits/nouveau" className="btn btn-primary btn-sm">+ Nouveau produit</Link>
+          </div>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="table">
               <thead>
                 <tr>
-                  <th>Nature</th>
-                  <th>Catégorie</th>
-                  <th>Origine</th>
-                  <th>Distillerie</th>
-                  <th>Millésime</th>
-                  <th>N° lot</th>
-                  <th>°TAV</th>
-                  <th>Vol. initial</th>
-                  <th>Vol. restant</th>
-                  <th>Prix LAP</th>
-                  <th>Réception</th>
+                  <th>Nature</th><th>Distillerie</th><th>Origine</th>
+                  <th>Distillation</th><th>Réception</th>
+                  <th style={{ textAlign: 'right' }}>Degré (%)</th>
+                  <th style={{ textAlign: 'right' }}>Vol. total (L)</th>
+                  <th style={{ textAlign: 'right' }}>Vol. restant (L)</th>
+                  <th style={{ textAlign: 'right' }}>Prix LAP (€)</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map(p => (
-                  <tr key={p.id}>
-                    <td><strong>{p.nature ?? '—'}</strong></td>
-                    <td>{p.categorie ?? '—'}</td>
-                    <td>{p.origine ?? '—'}</td>
-                    <td>{p.distillerie ?? '—'}</td>
-                    <td>{p.date_distillation ? p.date_distillation.slice(0, 4) : '—'}</td>
-                    <td><code style={{ fontSize: 12 }}>{p.num_lot ?? '—'}</code></td>
-                    <td>{p.degre != null ? `${p.degre} %` : '—'}</td>
-                    <td>{p.volume_litres} L</td>
-                    <td>
-                      <strong style={{ color: p.volume_restant < 10 ? 'var(--error)' : 'inherit' }}>
-                        {p.volume_restant} L
-                      </strong>
-                    </td>
-                    <td>{p.prix_lap != null ? `${p.prix_lap} €/LAP` : '—'}</td>
-                    <td>{p.date_reception ? new Date(p.date_reception).toLocaleDateString('fr-FR') : '—'}</td>
+                {list.map(p => (
+                  <tr key={p.id} onClick={() => navigate(`/produits/${p.id}/modifier`)}>
+                    <td style={{ fontWeight: 500 }}>{p.nature || '—'}</td>
+                    <td style={{ color: 'var(--c-ink-muted)' }}>{p.distillerie || '—'}</td>
+                    <td style={{ color: 'var(--c-ink-muted)' }}>{p.origine || '—'}</td>
+                    <td style={{ color: 'var(--c-ink-muted)', fontSize: 'var(--text-xs)' }}>{p.date_distillation || '—'}</td>
+                    <td style={{ color: 'var(--c-ink-muted)', fontSize: 'var(--text-xs)' }}>{p.date_reception || '—'}</td>
+                    <td className="mono" style={{ textAlign: 'right' }}>{fmt(p.degre, 1)}</td>
+                    <td className="mono" style={{ textAlign: 'right' }}>{fmt(p.volume_litres)}</td>
+                    <td className="mono" style={{ textAlign: 'right', color: p.volume_restant <= 0 ? 'var(--c-ink-muted)' : undefined }}>{fmt(p.volume_restant)}</td>
+                    <td className="mono" style={{ textAlign: 'right' }}>{p.prix_lap != null ? fmt(p.prix_lap) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

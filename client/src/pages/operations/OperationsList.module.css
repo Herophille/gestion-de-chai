@@ -1,0 +1,55 @@
+.page {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: var(--sp-8);
+}
+
+.title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--sp-2);
+}
+
+.subtitle {
+  font-size: var(--text-sm);
+  color: var(--c-ink-muted);
+  margin-bottom: var(--sp-8);
+  max-width: 60ch;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.opCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-5) var(--sp-6);
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  text-decoration: none;
+  transition: border-color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast);
+}
+
+.opCard:hover {
+  border-color: var(--c-primary-border);
+  background: var(--c-primary-surface);
+  box-shadow: var(--sh-sm);
+  text-decoration: none;
+}
+
+.opLabel {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.opDesc {
+  font-size: var(--text-sm);
+  color: var(--c-ink-muted);
+}

@@ -1,38 +1,38 @@
 const express = require('express');
-const router = express.Router();
 const db = require('../db/database');
+const router = express.Router();
 
-// GET /api/ref          → tous les types
-// GET /api/ref/:type    → valeurs d'un type
-router.get('/', (_req, res) => {
-  res.json(db.prepare(
-    'SELECT type, valeur FROM ref_valeur ORDER BY type, valeur'
-  ).all());
-});
+const TYPES_VALIDES = ['nature','categorie','origine','distillerie','fournisseur','impregnation','etat'];
 
-router.get('/:type', (req, res) => {
-  res.json(db.prepare(
-    'SELECT id, valeur FROM ref_valeur WHERE type = ? ORDER BY valeur'
-  ).all(req.params.type));
+router.get('/', (req, res) => {
+  const { type } = req.query;
+  if (type) {
+    if (!TYPES_VALIDES.includes(type)) return res.status(400).json({ error: 'Type invalide' });
+    return res.json(db.prepare('SELECT * FROM ref_valeur WHERE type=? ORDER BY valeur').all(type));
+  }
+  const result = {};
+  for (const t of TYPES_VALIDES) {
+    result[t] = db.prepare('SELECT * FROM ref_valeur WHERE type=? ORDER BY valeur').all(t);
+  }
+  res.json(result);
 });
 
 router.post('/', (req, res) => {
   const { type, valeur } = req.body;
+  if (!TYPES_VALIDES.includes(type)) return res.status(400).json({ error: 'Type invalide' });
+  if (!valeur?.trim()) return res.status(400).json({ error: 'Valeur requise' });
   try {
-    const result = db.prepare(
-      'INSERT INTO ref_valeur (type, valeur) VALUES (?,?)'
-    ).run(type, valeur);
-    res.status(201).json({ id: result.lastInsertRowid });
+    const row = db.prepare('INSERT INTO ref_valeur (type, valeur) VALUES (?,?) RETURNING *').get(type, valeur.trim());
+    res.status(201).json(row);
   } catch (e) {
-    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') {
-      return res.status(409).json({ error: 'Valeur déjà existante pour ce type' });
-    }
+    if (e.message.includes('UNIQUE')) return res.status(409).json({ error: 'Cette valeur existe déjà' });
     throw e;
   }
 });
 
 router.delete('/:id', (req, res) => {
-  db.prepare('DELETE FROM ref_valeur WHERE id = ?').run(req.params.id);
+  const r = db.prepare('DELETE FROM ref_valeur WHERE id=?').run(req.params.id);
+  if (!r.changes) return res.status(404).json({ error: 'Non trouvé' });
   res.json({ ok: true });
 });
 

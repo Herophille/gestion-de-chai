@@ -1,52 +1,38 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import styles from './Layout.module.css';
 
-const ETAT_LABELS = ['', 'Plein', 'Vide', 'En attente', 'Archivé'];
+const NAV = [
+  { to: '/futs',        label: 'Fûts' },
+  { to: '/produits',    label: 'Produits' },
+  { to: '/operations',  label: 'Opérations' },
+  { to: '/cuvees',      label: 'Cuvées' },
+  { to: '/emplacements',label: 'Emplacements' },
+  { to: '/parametres',  label: 'Paramètres' },
+];
 
 export default function Layout() {
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <div className="sidebar-logo">
-          <h1>🛢 Chai</h1>
-          <span>Gestion de stock</span>
-        </div>
-        <nav>
-          <NavItem to="/"         icon="📊" label="Tableau de bord" end />
-          <NavItem to="/futs"     icon="🛢" label="Fûts" />
-          <NavItem to="/produits" icon="📦" label="Produits" />
-
-          <div className="nav-section">Opérations</div>
-          <div className="nav-sub">
-            <NavItem to="/operations/entonnage"   icon="⬇️" label="Entonnage" />
-            <NavItem to="/operations/transfert"   icon="↔️" label="Transfert" />
-            <NavItem to="/operations/deplacement" icon="🚚" label="Déplacement" />
-            <NavItem to="/operations/assemblage"  icon="🔀" label="Assemblage" />
-            <NavItem to="/operations/inventaire"  icon="📋" label="Inventaire" />
-            <NavItem to="/operations"             icon="📜" label="Historique" end />
-          </div>
-
-          <div className="nav-section">Autre</div>
-          <NavItem to="/cuvees"     icon="🍶" label="Cuvées" />
-          <NavItem to="/parametres" icon="⚙️" label="Paramètres" />
+    <div className={styles.shell}>
+      <header className={styles.navbar}>
+        <NavLink to="/" className={styles.brand}>
+          <span className={styles.brandMark} aria-hidden="true" />
+          <span className={styles.brandName}>Gestion de chai</span>
+        </NavLink>
+        <nav className={styles.nav} aria-label="Navigation principale">
+          {NAV.map(({ to, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+            >
+              {label}
+            </NavLink>
+          ))}
         </nav>
-      </aside>
-
-      <div className="main-content">
+      </header>
+      <main className={styles.main}>
         <Outlet />
-      </div>
+      </main>
     </div>
-  );
-}
-
-function NavItem({ to, icon, label, end }) {
-  return (
-    <NavLink
-      to={to}
-      end={end}
-      className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-    >
-      <span className="icon">{icon}</span>
-      {label}
-    </NavLink>
   );
 }

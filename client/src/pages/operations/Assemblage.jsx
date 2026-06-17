@@ -1,173 +1,94 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { contenants, operations } from '../../api';
 import { useToast } from '../../toast';
 
 export default function Assemblage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const toast = useToast();
+  const [futList, setFutList] = useState([]);
+  const [nom, setNom] = useState('');
+  const [numIsagri, setNumIsagri] = useState('');
+  const [sources, setSources] = useState([{ contenant_id: '', volume: '' }]);
+  const [operateur, setOperateur] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const [futs, setFuts]     = useState([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError]   = useState(null);
+  useEffect(() => { contenants.list({ per_page: 1000 }).then(d => setFutList(d.data.filter(f => f.volume_actuel > 0))).catch(() => {}); }, []);
 
-  const initSource = params.get('source') ? [{ contenant_id: params.get('source'), volume: '', degre: '' }] : [{ contenant_id: '', volume: '', degre: '' }];
-
-  const [meta, setMeta] = useState({
-    nom: '', num_isagri: '',
-    date_assemblage: new Date().toISOString().slice(0, 10),
-    operateur: '', note: '',
-  });
-  const [sources, setSources] = useState(initSource);
-
-  useEffect(() => { contenants.list().then(setFuts); }, []);
-
-  function setM(k, v) { setMeta(m => ({ ...m, [k]: v })); }
-  function setS(i, k, v) {
-    setSources(s => s.map((r, j) => j === i ? { ...r, [k]: v } : r));
-  }
-  function addSource()   { setSources(s => [...s, { contenant_id: '', volume: '', degre: '' }]); }
-  function removeSource(i) { setSources(s => s.filter((_, j) => j !== i)); }
-
-  const total_vol = sources.reduce((sum, s) => sum + (parseFloat(s.volume) || 0), 0);
-  const total_lap = sources.reduce((sum, s) => {
-    const v = parseFloat(s.volume) || 0;
-    const d = parseFloat(s.degre) || 0;
-    return sum + v * d / 100;
-  }, 0);
-  const degre_moy = total_vol > 0 ? (total_lap / total_vol * 100).toFixed(2) : '—';
+  const fmt = n => n?.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '—';
+  function setSrc(i, k, v) { setSources(ss => ss.map((s, j) => j === i ? { ...s, [k]: v } : s)); }
 
   async function submit(e) {
     e.preventDefault();
-    setSaving(true);
-    setError(null);
+    if (!nom.trim()) return setError('Nom de la cuvée requis.');
+    const srcs = sources.filter(s => s.contenant_id && s.volume).map(s => ({
+      contenant_id: parseInt(s.contenant_id),
+      volume: parseFloat(s.volume.replace?.(',', '.')),
+    }));
+    if (!srcs.length) return setError('Ajoutez au moins un fût source.');
+    setError('');
+    setSubmitting(true);
     try {
-      const res = await operations.assemblage({
-        nom:            meta.nom,
-        num_isagri:     meta.num_isagri || null,
-        date_assemblage: meta.date_assemblage,
-        operateur:      meta.operateur || null,
-        note:           meta.note || null,
-        sources: sources.map(s => ({
-          contenant_id: Number(s.contenant_id),
-          volume:       Number(s.volume),
-          degre:        s.degre !== '' ? Number(s.degre) : null,
-        })),
-      });
-      toast.success(`Assemblage "${meta.nom}" enregistré.`);
-      navigate(`/cuvees/${res.cuvee_id}`);
-    } catch (e) {
-      setError(e.message);
-      setSaving(false);
-    }
+      await operations.assemblage({ nom: nom.trim(), num_isagri: numIsagri, sources: srcs, operateur, note });
+      toast('Assemblage enregistré', 'success');
+      navigate('/cuvees');
+    } catch(e) { setError(e.message); } finally { setSubmitting(false); }
   }
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <div className="flex-gap">
-          <Link to="/cuvees" className="btn btn-secondary btn-sm">←</Link>
-          <h1>🔀 Assemblage</h1>
-        </div>
-      </div>
-
-      <div className="card" style={{ maxWidth: 720 }}>
-        <div className="card-body">
-          {error && <div className="alert alert-error">{error}</div>}
-          <form onSubmit={submit}>
-            <p className="section-title">Cuvée créée</p>
-            <div className="form-grid">
-              <div className="form-group">
-                <label className="required">Nom de la cuvée</label>
-                <input required value={meta.nom} onChange={e => setM('nom', e.target.value)} placeholder="Ex: Cuvée 2024-A" />
-              </div>
-              <div className="form-group">
-                <label>N° ISAGRI</label>
-                <input value={meta.num_isagri} onChange={e => setM('num_isagri', e.target.value)} />
-              </div>
-              <div className="form-group">
-                <label>Date d'assemblage</label>
-                <input type="date" value={meta.date_assemblage} onChange={e => setM('date_assemblage', e.target.value)} />
-              </div>
-              <div className="form-group">
-                <label>Opérateur</label>
-                <input value={meta.operateur} onChange={e => setM('operateur', e.target.value)} />
-              </div>
-              <div className="form-group full">
-                <label>Note</label>
-                <textarea value={meta.note} onChange={e => setM('note', e.target.value)} rows={2} />
-              </div>
+    <div style={{ maxWidth: 800, margin: '0 auto', padding: 'var(--sp-8)' }}>
+      <nav style={{ fontSize: 'var(--text-xs)', color: 'var(--c-ink-muted)', display: 'flex', gap: 'var(--sp-2)', marginBottom: 'var(--sp-5)', alignItems: 'center' }}>
+        <Link to="/operations" style={{ color: 'var(--c-ink-muted)' }}>Opérations</Link> <span>›</span> <span>Assemblage</span>
+      </nav>
+      <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--sp-6)', letterSpacing: '-0.02em' }}>Assemblage / Sortie de stock</h1>
+      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6)' }}>
+        <div className="card">
+          <div className="card-header"><span style={{ fontWeight: 600 }}>Cuvée</span></div>
+          <div className="card-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--sp-4)' }}>
+            <div className="field">
+              <label className="label">Nom *</label>
+              <input className="input" value={nom} onChange={e => setNom(e.target.value)} required />
             </div>
-
-            <hr className="separator" />
-            <p className="section-title">Fûts sources</p>
-
-            {sources.map((s, i) => {
-              const fut = futs.find(f => String(f.id) === String(s.contenant_id));
-              return (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: 10, marginBottom: 10, alignItems: 'end' }}>
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label>Fût {i + 1}</label>
-                    <select required value={s.contenant_id} onChange={e => setS(i, 'contenant_id', e.target.value)}>
-                      <option value="">— choisir —</option>
-                      {futs.map(f => (
-                        <option key={f.id} value={f.id}>
-                          {f.numero} ({f.volume_actuel} L / {f.degre_actuel != null ? `${f.degre_actuel} %` : '?'})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label>Volume (L)</label>
-                    <input
-                      required type="number" step="0.01" min="0.01"
-                      max={fut?.volume_actuel}
-                      value={s.volume}
-                      onChange={e => {
-                        setS(i, 'volume', e.target.value);
-                        if (fut?.degre_actuel && !s.degre) setS(i, 'degre', String(fut.degre_actuel));
-                      }}
-                    />
-                  </div>
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label>°TAV (%)</label>
-                    <input
-                      type="number" step="0.01" min="0" max="100"
-                      value={s.degre}
-                      placeholder={fut?.degre_actuel ?? ''}
-                      onChange={e => setS(i, 'degre', e.target.value)}
-                    />
-                  </div>
-                  <button
-                    type="button" className="btn btn-secondary btn-icon"
-                    onClick={() => removeSource(i)}
-                    disabled={sources.length === 1}
-                    style={{ alignSelf: 'end' }}
-                  >✕</button>
+            <div className="field">
+              <label className="label">N° Isagri</label>
+              <input className="input" value={numIsagri} onChange={e => setNumIsagri(e.target.value)} />
+            </div>
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-header"><span style={{ fontWeight: 600 }}>Fûts sources</span></div>
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)' }}>
+            {sources.map((s, i) => (
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 160px auto', gap: 'var(--sp-3)', alignItems: 'end' }}>
+                <div className="field">
+                  {i === 0 && <label className="label">Fût</label>}
+                  <select className="select" value={s.contenant_id} onChange={e => setSrc(i, 'contenant_id', e.target.value)}>
+                    <option value="">— Fût —</option>
+                    {futList.map(f => <option key={f.id} value={f.id}>{f.numero} ({fmt(f.volume_actuel)} L disponibles)</option>)}
+                  </select>
                 </div>
-              );
-            })}
-
-            <button type="button" className="btn btn-secondary btn-sm" onClick={addSource}>
-              + Ajouter un fût
-            </button>
-
-            {total_vol > 0 && (
-              <div className="alert alert-warning" style={{ marginTop: 14 }}>
-                <strong>Récapitulatif :</strong> {total_vol.toFixed(2)} L — {degre_moy} % vol. — {total_lap.toFixed(3)} LAP
+                <div className="field">
+                  {i === 0 && <label className="label">Volume (L)</label>}
+                  <input className="input" type="text" inputMode="decimal" value={s.volume} onChange={e => setSrc(i, 'volume', e.target.value)} placeholder="0,00" />
+                </div>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSources(ss => ss.filter((_, j) => j !== i))} disabled={sources.length === 1}>×</button>
               </div>
-            )}
-
-            <div className="form-actions">
-              <Link to="/cuvees" className="btn btn-secondary">Annuler</Link>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Enregistrement…' : 'Créer la cuvée'}
-              </button>
-            </div>
-          </form>
+            ))}
+            <button type="button" className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setSources(ss => [...ss, { contenant_id: '', volume: '' }])}>+ Ajouter un fût</button>
+          </div>
         </div>
-      </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--sp-4)' }}>
+          <div className="field"><label className="label">Opérateur</label><input className="input" value={operateur} onChange={e => setOperateur(e.target.value)} /></div>
+          <div className="field"><label className="label">Note</label><input className="input" value={note} onChange={e => setNote(e.target.value)} /></div>
+        </div>
+        {error && <p className="input-error" role="alert">{error}</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--sp-3)', paddingTop: 'var(--sp-4)', borderTop: '1px solid var(--c-border)' }}>
+          <Link to="/operations" className="btn btn-secondary">Annuler</Link>
+          <button className="btn btn-danger" type="submit" disabled={submitting}>{submitting ? 'En cours…' : 'Créer la cuvée et sortir du stock'}</button>
+        </div>
+      </form>
     </div>
   );
 }

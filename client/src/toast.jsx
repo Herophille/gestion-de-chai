@@ -2,31 +2,41 @@ import { createContext, useContext, useState, useCallback } from 'react';
 
 const ToastCtx = createContext(null);
 
+let _uid = 0;
+
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
-  const add = useCallback((msg, type = 'info') => {
-    const id = Date.now();
+  const push = useCallback((msg, type = 'info', duration = 4000) => {
+    const id = ++_uid;
     setToasts(t => [...t, { id, msg, type }]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
+    if (duration > 0) setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), duration);
   }, []);
 
-  const toast = {
-    success: (msg) => add(msg, 'success'),
-    error:   (msg) => add(msg, 'error'),
-    info:    (msg) => add(msg, 'info'),
-  };
+  const dismiss = useCallback((id) => setToasts(t => t.filter(x => x.id !== id)), []);
 
   return (
-    <ToastCtx.Provider value={toast}>
+    <ToastCtx.Provider value={push}>
       {children}
-      <div className="toast-container">
+      <div className="toast-container" role="region" aria-label="Notifications" aria-live="polite">
         {toasts.map(t => (
-          <div key={t.id} className={`toast toast-${t.type}`}>{t.msg}</div>
+          <div key={t.id} className={`toast ${t.type}`} role="alert">
+            <span style={{ flex: 1 }}>{t.msg}</span>
+            <button
+              onClick={() => dismiss(t.id)}
+              className="btn btn-ghost btn-sm"
+              style={{ color: 'inherit', opacity: 0.7, padding: '2px 4px', marginLeft: 4 }}
+              aria-label="Fermer"
+            >×</button>
+          </div>
         ))}
       </div>
     </ToastCtx.Provider>
   );
 }
 
-export const useToast = () => useContext(ToastCtx);
+export function useToast() {
+  const ctx = useContext(ToastCtx);
+  if (!ctx) throw new Error('useToast must be inside ToastProvider');
+  return ctx;
+}

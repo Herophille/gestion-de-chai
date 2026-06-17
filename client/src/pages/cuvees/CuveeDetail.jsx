@@ -2,75 +2,50 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { cuvees } from '../../api';
 
+const fmt = (n, d = 2) => n?.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) ?? '—';
+
 export default function CuveeDetail() {
   const { id } = useParams();
-  const [data, setData] = useState(null);
-
-  useEffect(() => { cuvees.get(id).then(setData); }, [id]);
-
-  if (!data) return <div className="spinner">Chargement…</div>;
-
-  const c = data;
+  const [cuvee, setCuvee] = useState(null);
+  useEffect(() => { cuvees.get(id).then(setCuvee).catch(() => {}); }, [id]);
+  if (!cuvee) return <div style={{ padding: 'var(--sp-8)', color: 'var(--c-ink-muted)', fontSize: 'var(--text-sm)' }}>Chargement…</div>;
   return (
-    <div className="page">
-      <div className="page-header">
-        <div className="flex-gap">
-          <Link to="/cuvees" className="btn btn-secondary btn-sm">← Cuvées</Link>
-          <h1>{c.nom}</h1>
-        </div>
-      </div>
-
-      <div className="fiche-grid">
-        <div className="card">
-          <div className="card-header"><h2>Informations</h2></div>
-          <div className="card-body">
-            <dl className="dl">
-              <dt>Nom</dt><dd>{c.nom}</dd>
-              <dt>N° ISAGRI</dt><dd>{c.num_isagri ?? '—'}</dd>
-              <dt>Date d'assemblage</dt><dd>{c.date_assemblage ? new Date(c.date_assemblage).toLocaleDateString('fr-FR') : '—'}</dd>
-            </dl>
+    <div style={{ maxWidth: 800, margin: '0 auto', padding: 'var(--sp-8)' }}>
+      <nav style={{ fontSize: 'var(--text-xs)', color: 'var(--c-ink-muted)', display: 'flex', gap: 'var(--sp-2)', marginBottom: 'var(--sp-5)', alignItems: 'center' }}>
+        <Link to="/cuvees" style={{ color: 'var(--c-ink-muted)' }}>Cuvées</Link> <span>›</span> <span>{cuvee.nom}</span>
+      </nav>
+      <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--sp-6)', letterSpacing: '-0.02em' }}>{cuvee.nom}</h1>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--sp-4)', marginBottom: 'var(--sp-6)' }}>
+        {[['Volume total', fmt(cuvee.volume_total), 'L'], ['Degré', fmt(cuvee.degre, 1), '%'], ['LAP', fmt(cuvee.lap), 'L alc.']].map(([label, val, unit]) => (
+          <div key={label} className="card" style={{ padding: 'var(--sp-5)' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--c-ink-muted)', marginBottom: 4 }}>{label}</p>
+            <p style={{ fontSize: 'var(--text-lg)', fontWeight: 700, letterSpacing: '-0.02em' }}>
+              <span className="mono">{val}</span> <span style={{ fontSize: 'var(--text-sm)', fontWeight: 400, color: 'var(--c-ink-muted)' }}>{unit}</span>
+            </p>
           </div>
-        </div>
-        <div className="card">
-          <div className="card-header"><h2>Volumes</h2></div>
-          <div className="card-body">
-            <dl className="dl">
-              <dt>Volume total</dt><dd style={{ fontSize: 22, fontWeight: 700 }}>{c.volume_total != null ? `${c.volume_total} L` : '—'}</dd>
-              <dt>°TAV</dt><dd>{c.degre != null ? `${c.degre} %` : '—'}</dd>
-              <dt>LAP</dt><dd>{c.lap != null ? `${c.lap.toFixed(3)} L` : '—'}</dd>
-            </dl>
-          </div>
-        </div>
+        ))}
       </div>
-
-      <div className="card">
-        <div className="card-header"><h2>Fûts utilisés</h2></div>
-        {c.operations?.length > 0 ? (
+      {cuvee.num_isagri && <p style={{ marginBottom: 'var(--sp-4)', fontSize: 'var(--text-sm)', color: 'var(--c-ink-muted)' }}>N° Isagri : <strong>{cuvee.num_isagri}</strong></p>}
+      {cuvee.date_assemblage && <p style={{ marginBottom: 'var(--sp-6)', fontSize: 'var(--text-sm)', color: 'var(--c-ink-muted)' }}>Date d'assemblage : <strong>{new Date(cuvee.date_assemblage).toLocaleDateString('fr-FR')}</strong></p>}
+      {cuvee.operations?.length > 0 && (
+        <div className="card">
+          <div className="card-header"><span style={{ fontWeight: 600 }}>Fûts sources</span></div>
           <div className="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Fût</th><th>Volume prélevé</th><th>°TAV</th><th>Date</th></tr>
-              </thead>
+            <table className="table">
+              <thead><tr><th>N° fût</th><th style={{ textAlign: 'right' }}>Volume prélevé (L)</th><th style={{ textAlign: 'right' }}>Degré (%)</th></tr></thead>
               <tbody>
-                {c.operations.map(o => (
-                  <tr key={o.id}>
-                    <td>
-                      <Link to={`/futs/${o.contenant_id}`} style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>
-                        {o.numero_contenant}
-                      </Link>
-                    </td>
-                    <td>{o.volume != null ? `${o.volume} L` : '—'}</td>
-                    <td>{o.degre != null ? `${o.degre} %` : '—'}</td>
-                    <td>{o.date_op ? new Date(o.date_op).toLocaleDateString('fr-FR') : '—'}</td>
+                {cuvee.operations.map(op => (
+                  <tr key={op.id}>
+                    <td><Link to={`/futs/${op.contenant_id}`}>{op.fut_numero}</Link></td>
+                    <td className="mono" style={{ textAlign: 'right' }}>{fmt(op.volume)}</td>
+                    <td className="mono" style={{ textAlign: 'right' }}>{fmt(op.degre, 1)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="empty"><p>Aucun fût associé.</p></div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

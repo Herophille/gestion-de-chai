@@ -1,28 +1,28 @@
 const express = require('express');
-const cors = require('cors');
 const path = require('path');
 
 const app = express();
-const PORT = process.env.PORT || 3001;
-
-app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// Routes
-app.use('/api/contenants',  require('./routes/contenants'));
-app.use('/api/produits',    require('./routes/produits'));
-app.use('/api/emplacements',require('./routes/emplacements'));
-app.use('/api/operations',  require('./routes/operations'));
-app.use('/api/ref',         require('./routes/ref'));
-app.use('/api/cuvees',      require('./routes/cuvees'));
+app.use('/api/ref', require('./routes/ref'));
+app.use('/api/emplacements', require('./routes/emplacements'));
+app.use('/api/produits', require('./routes/produits'));
+app.use('/api/contenants', require('./routes/contenants'));
+app.use('/api/cuvees', require('./routes/cuvees'));
+app.use('/api/operations', require('./routes/operations'));
 
-// Serve built frontend in production
-const publicDir = path.join(__dirname, 'public');
-if (require('fs').existsSync(publicDir)) {
-  app.use(express.static(publicDir));
-  app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+const DIST = path.join(__dirname, '..', 'client', 'dist');
+const fs = require('fs');
+if (fs.existsSync(DIST)) {
+  app.use(express.static(DIST));
+  app.get('*', (req, res) => res.sendFile(path.join(DIST, 'index.html')));
 }
 
-app.listen(PORT, () => {
-  console.log(`Serveur démarré sur http://localhost:${PORT}`);
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Erreur serveur' });
 });
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, '0.0.0.0', () => console.log(`Serveur démarré sur le port ${PORT}`));

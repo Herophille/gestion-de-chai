@@ -1,68 +1,80 @@
 const BASE = '/api';
 
-async function req(method, path, body) {
-  const res = await fetch(`${BASE}${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? `Erreur ${res.status}`);
+async function request(method, path, body, isFormData = false) {
+  const opts = { method, headers: {} };
+  if (body && !isFormData) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  } else if (isFormData) {
+    opts.body = body;
   }
-  return res.json();
+  const res = await fetch(BASE + path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Erreur serveur');
+  return data;
 }
 
-export const api = {
-  get:    (path)        => req('GET',    path),
-  post:   (path, body)  => req('POST',   path, body),
-  patch:  (path, body)  => req('PATCH',  path, body),
-  delete: (path)        => req('DELETE', path),
-};
+const get  = (path) => request('GET', path);
+const post = (path, body) => request('POST', path, body);
+const put  = (path, body) => request('PUT', path, body);
+const del  = (path) => request('DELETE', path);
+const postForm = (path, formData) => request('POST', path, formData, true);
 
-// ── Contenants ──
-export const contenants = {
-  list:   ()   => api.get('/contenants'),
-  get:    (id) => api.get(`/contenants/${id}`),
-  create: (d)  => api.post('/contenants', d),
-  update: (id, d) => api.patch(`/contenants/${id}`, d),
-};
-
-// ── Produits ──
-export const produits = {
-  list:   ()   => api.get('/produits'),
-  get:    (id) => api.get(`/produits/${id}`),
-  create: (d)  => api.post('/produits', d),
-};
-
-// ── Emplacements ──
-export const emplacements = {
-  list:   ()  => api.get('/emplacements'),
-  create: (d) => api.post('/emplacements', d),
-};
-
-// ── Référentiels ──
 export const ref = {
-  list:   ()     => api.get('/ref'),
-  byType: (type) => api.get(`/ref/${type}`),
-  create: (d)    => api.post('/ref', d),
-  delete: (id)   => api.delete(`/ref/${id}`),
+  getAll: () => get('/ref'),
+  getByType: (type) => get(`/ref?type=${type}`),
+  create: (type, valeur) => post('/ref', { type, valeur }),
+  remove: (id) => del(`/ref/${id}`),
 };
 
-// ── Opérations ──
-export const operations = {
-  list:       ()   => api.get('/operations'),
-  get:        (id) => api.get(`/operations/${id}`),
-  entonnage:  (d)  => api.post('/operations/entonnage',  d),
-  transfert:  (d)  => api.post('/operations/transfert',  d),
-  deplacement:(d)  => api.post('/operations/deplacement', d),
-  assemblage: (d)  => api.post('/operations/assemblage', d),
-  inventaire: (d)  => api.post('/operations/inventaire', d),
+export const emplacements = {
+  salles: () => get('/emplacements/salles'),
+  createSalle: (data) => post('/emplacements/salles', data),
+  updateSalle: (id, data) => put(`/emplacements/salles/${id}`, data),
+  deleteSalle: (id) => del(`/emplacements/salles/${id}`),
+  list: () => get('/emplacements'),
+  cascade: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return get(`/emplacements/cascade${qs ? '?' + qs : ''}`);
+  },
+  create: (data) => post('/emplacements', data),
+  remove: (id) => del(`/emplacements/${id}`),
 };
 
-// ── Cuvées ──
+export const produits = {
+  list: () => get('/produits'),
+  get: (id) => get(`/produits/${id}`),
+  create: (data) => post('/produits', data),
+  update: (id, data) => put(`/produits/${id}`, data),
+};
+
+export const contenants = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return get(`/contenants${qs ? '?' + qs : ''}`);
+  },
+  get: (id) => get(`/contenants/${id}`),
+  create: (data) => post('/contenants', data),
+  update: (id, data) => put(`/contenants/${id}`, data),
+  historique: (id, params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return get(`/contenants/${id}/historique${qs ? '?' + qs : ''}`);
+  },
+};
+
 export const cuvees = {
-  list: ()    => api.get('/cuvees'),
-  get:  (id)  => api.get(`/cuvees/${id}`),
-  update:(id, d) => api.patch(`/cuvees/${id}`, d),
+  list: () => get('/cuvees'),
+  get: (id) => get(`/cuvees/${id}`),
+};
+
+export const operations = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return get(`/operations${qs ? '?' + qs : ''}`);
+  },
+  entonnage: (data) => post('/operations/entonnage', data),
+  deplacement: (data) => post('/operations/deplacement', data),
+  transfert: (data) => post('/operations/transfert', data),
+  assemblage: (data) => post('/operations/assemblage', data),
+  inventaire: (formData) => postForm('/operations/inventaire', formData),
 };

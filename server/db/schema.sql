@@ -1,14 +1,5 @@
--- =====================================================================
--- Schéma SQLite — gestion de stock de fûts de spiritueux
--- =====================================================================
-
 PRAGMA foreign_keys = ON;
 
--- Listes de référence (menus déroulants pré-remplis)
--- type : 'nature' | 'categorie' | 'origine' | 'distillerie'
---      | 'fournisseur' | 'impregnation'
---      | 'salle' | 'rangee' | 'etage' | 'numero_emplacement'
---      | 'etat'
 CREATE TABLE IF NOT EXISTS ref_valeur (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
     type    TEXT NOT NULL,
@@ -16,17 +7,21 @@ CREATE TABLE IF NOT EXISTS ref_valeur (
     UNIQUE (type, valeur)
 );
 
--- Emplacements physiques : salle / rangée / étage / numéro
-CREATE TABLE IF NOT EXISTS emplacement (
-    id      INTEGER PRIMARY KEY AUTOINCREMENT,
-    salle   TEXT NOT NULL,
-    rangee  TEXT NOT NULL,
-    etage   TEXT NOT NULL,
-    numero  TEXT NOT NULL,
-    UNIQUE (salle, rangee, etage, numero)
+CREATE TABLE IF NOT EXISTS salle (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom   TEXT NOT NULL,
+    code  TEXT NOT NULL UNIQUE CHECK (length(code) = 2)
 );
 
--- Produits : lot de spiritueux reçu en vrac
+CREATE TABLE IF NOT EXISTS emplacement (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    salle_id  INTEGER NOT NULL REFERENCES salle(id),
+    rangee    TEXT NOT NULL CHECK (length(rangee) = 1),
+    etage     TEXT NOT NULL CHECK (etage IN ('S','H','HH','HHH','HHHH','HHHHH')),
+    numero    TEXT NOT NULL,
+    UNIQUE (salle_id, rangee, etage, numero)
+);
+
 CREATE TABLE IF NOT EXISTS produit (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     nature            TEXT,
@@ -44,7 +39,6 @@ CREATE TABLE IF NOT EXISTS produit (
     prix_lap          REAL
 );
 
--- Contenants (fûts)
 CREATE TABLE IF NOT EXISTS contenant (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     numero              TEXT NOT NULL UNIQUE,
@@ -64,7 +58,6 @@ CREATE TABLE IF NOT EXISTS contenant (
     contenu_dominant_id INTEGER
 );
 
--- Contenu d'un fût : une ligne par origine présente
 CREATE TABLE IF NOT EXISTS contenu (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     contenant_id INTEGER NOT NULL REFERENCES contenant(id),
@@ -72,7 +65,6 @@ CREATE TABLE IF NOT EXISTS contenu (
     volume       REAL NOT NULL
 );
 
--- Cuvées : sortie de stock par assemblage
 CREATE TABLE IF NOT EXISTS cuvee (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     nom             TEXT NOT NULL,
@@ -83,19 +75,15 @@ CREATE TABLE IF NOT EXISTS cuvee (
     lap             REAL
 );
 
--- Journal des opérations (immuable)
--- type : 'entonnage' | 'deplacement' | 'transfert' | 'assemblage' | 'inventaire'
 CREATE TABLE IF NOT EXISTS operation (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    type      TEXT NOT NULL CHECK (type IN
-                  ('entonnage','deplacement','transfert','assemblage','inventaire')),
+    type      TEXT NOT NULL CHECK (type IN ('entonnage','deplacement','transfert','assemblage','inventaire')),
     date_op   TEXT NOT NULL DEFAULT (datetime('now')),
     operateur TEXT,
     cuvee_id  INTEGER REFERENCES cuvee(id),
     note      TEXT
 );
 
--- Détail d'une opération : une ligne par fût concerné
 CREATE TABLE IF NOT EXISTS ligne_operation (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
     operation_id         INTEGER NOT NULL REFERENCES operation(id),
@@ -108,7 +96,6 @@ CREATE TABLE IF NOT EXISTS ligne_operation (
     emplacement_apres_id INTEGER REFERENCES emplacement(id)
 );
 
--- Index
 CREATE INDEX IF NOT EXISTS idx_contenu_contenant ON contenu(contenant_id);
 CREATE INDEX IF NOT EXISTS idx_contenu_produit   ON contenu(produit_id);
 CREATE INDEX IF NOT EXISTS idx_ligneop_operation ON ligne_operation(operation_id);

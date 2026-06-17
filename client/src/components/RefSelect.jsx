@@ -1,20 +1,22 @@
 import { useState, useEffect } from 'react';
-import { ref } from '../api';
+import { ref as refApi } from '../api';
 
-// Dropdown alimenté par ref_valeur pour un type donné
-export default function RefSelect({ type, value, onChange, placeholder = '— choisir —', required, disabled }) {
+export default function RefSelect({ type, value, onChange, placeholder = '— Choisir —', disabled = false, className = '' }) {
   const [options, setOptions] = useState([]);
 
   useEffect(() => {
-    ref.byType(type).then(setOptions).catch(() => {});
+    refApi.getByType(type).then(setOptions).catch(() => {});
   }, [type]);
 
   return (
-    <select value={value ?? ''} onChange={e => onChange(e.target.value || null)} required={required} disabled={disabled}>
+    <select
+      className={`select ${className}`}
+      value={value || ''}
+      onChange={e => onChange(e.target.value || null)}
+      disabled={disabled}
+    >
       <option value="">{placeholder}</option>
-      {options.map(o => (
-        <option key={o.id} value={o.valeur}>{o.valeur}</option>
-      ))}
+      {options.map(o => <option key={o.id} value={o.valeur}>{o.valeur}</option>)}
     </select>
   );
 }

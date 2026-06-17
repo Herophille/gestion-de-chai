@@ -1,124 +1,85 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { contenants, emplacements, operations } from '../../api';
+import { useNavigate, Link } from 'react-router-dom';
+import { contenants, operations } from '../../api';
+import EmplacementSelect from '../../components/EmplacementSelect';
 import { useToast } from '../../toast';
 
 export default function Deplacement() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const toast = useToast();
+  const [futList, setFutList] = useState([]);
+  const [selected, setSelected] = useState([]);
+  const [empId, setEmpId] = useState(null);
+  const [empCode, setEmpCode] = useState('');
+  const [operateur, setOperateur] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const [futs, setFuts]     = useState([]);
-  const [emps, setEmps]     = useState([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError]   = useState(null);
+  useEffect(() => { contenants.list({ per_page: 1000 }).then(d => setFutList(d.data)).catch(() => {}); }, []);
 
-  const [form, setForm] = useState({
-    contenant_id:        params.get('fut') ?? '',
-    emplacement_apres_id: '',
-    operateur: '',
-    note: '',
-    date_op: new Date().toISOString().slice(0, 10),
-  });
-
-  useEffect(() => {
-    contenants.list().then(setFuts);
-    emplacements.list().then(setEmps);
-  }, []);
-
-  function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
-
-  const fut = futs.find(f => String(f.id) === String(form.contenant_id));
+  function toggleFut(id) {
+    setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  }
 
   async function submit(e) {
     e.preventDefault();
-    setSaving(true);
-    setError(null);
+    if (!selected.length) return setError('Sélectionnez au moins un fût.');
+    if (!empId) return setError('Sélectionnez un emplacement.');
+    setError('');
+    setSubmitting(true);
     try {
-      await operations.deplacement({
-        contenant_id:         Number(form.contenant_id),
-        emplacement_avant_id: fut?.emplacement_id ?? null,
-        emplacement_apres_id: form.emplacement_apres_id ? Number(form.emplacement_apres_id) : null,
-        operateur: form.operateur || null,
-        note:      form.note || null,
-        date_op:   form.date_op,
-      });
-      toast.success('Déplacement enregistré.');
-      navigate(`/futs/${form.contenant_id}`);
-    } catch (e) {
-      setError(e.message);
-      setSaving(false);
-    }
+      await operations.deplacement({ contenant_ids: selected, emplacement_id: empId, operateur, note });
+      toast('Déplacement enregistré', 'success');
+      navigate('/futs');
+    } catch(e) { setError(e.message); } finally { setSubmitting(false); }
   }
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <div className="flex-gap">
-          <Link to="/futs" className="btn btn-secondary btn-sm">←</Link>
-          <h1>🚚 Déplacement</h1>
+    <div style={{ maxWidth: 800, margin: '0 auto', padding: 'var(--sp-8)' }}>
+      <nav style={{ fontSize: 'var(--text-xs)', color: 'var(--c-ink-muted)', display: 'flex', gap: 'var(--sp-2)', marginBottom: 'var(--sp-5)', alignItems: 'center' }}>
+        <Link to="/operations" style={{ color: 'var(--c-ink-muted)' }}>Opérations</Link> <span>›</span> <span>Déplacement</span>
+      </nav>
+      <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--sp-6)', letterSpacing: '-0.02em' }}>Déplacement</h1>
+      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6)' }}>
+        <div className="card">
+          <div className="card-header"><span style={{ fontWeight: 600 }}>Fûts à déplacer</span> {selected.length > 0 && <span className="badge badge-primary">{selected.length}</span>}</div>
+          <div style={{ maxHeight: 320, overflowY: 'auto' }}>
+            <table className="table">
+              <thead><tr><th style={{ width: 40 }}></th><th>N° fût</th><th>Emplacement actuel</th><th>Volume</th></tr></thead>
+              <tbody>
+                {futList.map(f => (
+                  <tr key={f.id} onClick={() => toggleFut(f.id)} style={{ cursor: 'pointer', background: selected.includes(f.id) ? 'var(--c-primary-surface)' : undefined }}>
+                    <td><input type="checkbox" checked={selected.includes(f.id)} onChange={() => toggleFut(f.id)} onClick={e => e.stopPropagation()} /></td>
+                    <td style={{ fontWeight: 600 }}>{f.numero}</td>
+                    <td>{f.emp_code ? <span className="emp-code">{f.emp_code}</span> : <span style={{ color: 'var(--c-border-strong)' }}>—</span>}</td>
+                    <td className="mono" style={{ color: 'var(--c-ink-muted)' }}>{f.volume_actuel?.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '—'} L</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
-
-      <div className="card" style={{ maxWidth: 560 }}>
-        <div className="card-body">
-          {error && <div className="alert alert-error">{error}</div>}
-          <form onSubmit={submit}>
-            <div className="form-grid cols-1">
-              <div className="form-group">
-                <label className="required">Fût à déplacer</label>
-                <select required value={form.contenant_id} onChange={e => set('contenant_id', e.target.value)}>
-                  <option value="">— choisir —</option>
-                  {futs.map(f => (
-                    <option key={f.id} value={f.id}>
-                      {f.numero} — {f.salle ? `${f.salle}/${f.rangee}/${f.etage}/${f.num_emplacement}` : 'sans emplacement'}
-                    </option>
-                  ))}
-                </select>
-                {fut?.salle && (
-                  <div className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>
-                    Emplacement actuel : {fut.salle} / {fut.rangee} / {fut.etage} / {fut.num_emplacement}
-                  </div>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label className="required">Nouvel emplacement</label>
-                <select required value={form.emplacement_apres_id} onChange={e => set('emplacement_apres_id', e.target.value)}>
-                  <option value="">— choisir —</option>
-                  {emps.map(e => (
-                    <option key={e.id} value={e.id}>
-                      {e.salle} / {e.rangee} / {e.etage} / {e.numero}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-grid" style={{ padding: 0 }}>
-                <div className="form-group">
-                  <label>Date</label>
-                  <input type="date" value={form.date_op} onChange={e => set('date_op', e.target.value)} />
-                </div>
-                <div className="form-group">
-                  <label>Opérateur</label>
-                  <input value={form.operateur} onChange={e => set('operateur', e.target.value)} />
-                </div>
-              </div>
-              <div className="form-group">
-                <label>Note</label>
-                <textarea value={form.note} onChange={e => set('note', e.target.value)} rows={2} />
-              </div>
-            </div>
-
-            <div className="form-actions">
-              <Link to="/futs" className="btn btn-secondary">Annuler</Link>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Enregistrement…' : 'Valider le déplacement'}
-              </button>
-            </div>
-          </form>
+        <div className="card">
+          <div className="card-header"><span style={{ fontWeight: 600 }}>Emplacement de destination</span></div>
+          <div className="card-body"><EmplacementSelect value={empId} onChange={(id, code) => { setEmpId(id); setEmpCode(code); }} /></div>
         </div>
-      </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--sp-4)' }}>
+          <div className="field">
+            <label className="label">Opérateur</label>
+            <input className="input" value={operateur} onChange={e => setOperateur(e.target.value)} />
+          </div>
+          <div className="field">
+            <label className="label">Note</label>
+            <input className="input" value={note} onChange={e => setNote(e.target.value)} />
+          </div>
+        </div>
+        {error && <p className="input-error" role="alert">{error}</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--sp-3)', paddingTop: 'var(--sp-4)', borderTop: '1px solid var(--c-border)' }}>
+          <Link to="/operations" className="btn btn-secondary">Annuler</Link>
+          <button className="btn btn-primary" type="submit" disabled={submitting || !selected.length || !empId}>{submitting ? 'En cours…' : `Déplacer ${selected.length || 0} fût${selected.length > 1 ? 's' : ''}`}</button>
+        </div>
+      </form>
     </div>
   );
 }

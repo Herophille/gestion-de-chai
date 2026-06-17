@@ -1,125 +1,56 @@
 import { useState, useEffect } from 'react';
-import { ref as refApi, emplacements } from '../../api';
+import { ref as refApi } from '../../api';
 import { useToast } from '../../toast';
 
-const REF_TYPES = [
-  { key: 'nature',        label: 'Natures' },
-  { key: 'categorie',     label: 'Catégories' },
-  { key: 'origine',       label: 'Origines' },
-  { key: 'distillerie',   label: 'Distilleries' },
-  { key: 'fournisseur',   label: 'Fournisseurs' },
-  { key: 'impregnation',  label: 'Imprégnations' },
+const TYPES = [
+  { key: 'nature',       label: 'Natures' },
+  { key: 'categorie',    label: 'Catégories' },
+  { key: 'origine',      label: 'Origines' },
+  { key: 'distillerie',  label: 'Distilleries' },
+  { key: 'fournisseur',  label: 'Fournisseurs' },
+  { key: 'impregnation', label: 'Imprégnations' },
 ];
 
-function RefSection({ type, label }) {
+function RefTypePanel({ type, label }) {
   const toast = useToast();
   const [items, setItems] = useState([]);
-  const [input, setInput] = useState('');
+  const [newVal, setNewVal] = useState('');
 
-  function load() { refApi.byType(type).then(setItems); }
-  useEffect(() => { load(); }, [type]);
-
-  async function add() {
-    const v = input.trim();
-    if (!v) return;
-    try {
-      await refApi.create({ type, valeur: v });
-      setInput('');
-      load();
-      toast.success(`"${v}" ajouté.`);
-    } catch (e) { toast.error(e.message); }
-  }
-
-  async function del(id, valeur) {
-    if (!confirm(`Supprimer "${valeur}" ?`)) return;
-    try {
-      await refApi.delete(id);
-      load();
-      toast.success(`"${valeur}" supprimé.`);
-    } catch (e) { toast.error(e.message); }
-  }
-
-  return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="card-header"><h2>{label}</h2></div>
-      <div className="card-body">
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <input
-            value={input} onChange={e => setInput(e.target.value)}
-            placeholder={`Nouvelle valeur…`}
-            onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), add())}
-            style={{ flex: 1 }}
-          />
-          <button className="btn btn-primary" onClick={add}>Ajouter</button>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {items.length === 0 && <span className="text-muted">Aucune valeur.</span>}
-          {items.map(it => (
-            <span key={it.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#f0ebe4', padding: '3px 10px', borderRadius: 99, fontSize: 13 }}>
-              {it.valeur}
-              <button
-                onClick={() => del(it.id, it.valeur)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 13, padding: 0, lineHeight: 1 }}
-              >✕</button>
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function EmplacementsSection() {
-  const toast = useToast();
-  const [items, setItems] = useState([]);
-  const [form, setForm]   = useState({ salle: '', rangee: '', etage: '', numero: '' });
-
-  function load() { emplacements.list().then(setItems); }
-  useEffect(() => { load(); }, []);
-
-  function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
+  const load = () => refApi.getByType(type).then(setItems).catch(() => {});
+  useEffect(load, [type]);
 
   async function add(e) {
     e.preventDefault();
-    try {
-      await emplacements.create(form);
-      setForm({ salle: '', rangee: '', etage: '', numero: '' });
-      load();
-      toast.success('Emplacement ajouté.');
-    } catch (e) { toast.error(e.message); }
+    if (!newVal.trim()) return;
+    try { await refApi.create(type, newVal.trim()); setNewVal(''); load(); toast('Valeur ajoutée', 'success'); }
+    catch(e) { toast(e.message, 'error'); }
+  }
+
+  async function remove(id) {
+    if (!confirm('Supprimer cette valeur ?')) return;
+    try { await refApi.remove(id); load(); toast('Valeur supprimée', 'success'); }
+    catch(e) { toast(e.message, 'error'); }
   }
 
   return (
     <div className="card">
-      <div className="card-header"><h2>Emplacements</h2></div>
-      <div className="card-body">
-        <form onSubmit={add}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr auto', gap: 10, marginBottom: 14, alignItems: 'end' }}>
-            {['salle','rangee','etage','numero'].map(k => (
-              <div className="form-group" key={k} style={{ margin: 0 }}>
-                <label style={{ textTransform: 'capitalize' }}>{k === 'rangee' ? 'Rangée' : k.charAt(0).toUpperCase() + k.slice(1)}</label>
-                <input required value={form[k]} onChange={e => set(k, e.target.value)} placeholder={k} />
-              </div>
-            ))}
-            <button type="submit" className="btn btn-primary" style={{ alignSelf: 'end' }}>Ajouter</button>
-          </div>
+      <div className="card-header"><span style={{ fontWeight: 600 }}>{label}</span></div>
+      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-4)' }}>
+        <form onSubmit={add} style={{ display: 'flex', gap: 'var(--sp-2)' }}>
+          <input className="input" value={newVal} onChange={e => setNewVal(e.target.value)} placeholder={`Ajouter une ${label.toLowerCase().slice(0, -1)}…`} />
+          <button className="btn btn-primary btn-sm" type="submit" disabled={!newVal.trim()}>+</button>
         </form>
-
-        {items.length === 0 ? (
-          <p className="text-muted">Aucun emplacement.</p>
+        {items.length > 0 ? (
+          <ul style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)', listStyle: 'none' }}>
+            {items.map(item => (
+              <li key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px 3px 12px', background: 'var(--c-surface)', border: '1px solid var(--c-border)', borderRadius: 'var(--r-xl)', fontSize: 'var(--text-sm)' }}>
+                {item.valeur}
+                <button onClick={() => remove(item.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--c-ink-muted)', fontSize: '1rem', lineHeight: 1, padding: '0 2px' }} aria-label={`Supprimer ${item.valeur}`}>×</button>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Salle</th><th>Rangée</th><th>Étage</th><th>Numéro</th></tr></thead>
-              <tbody>
-                {items.map(e => (
-                  <tr key={e.id}>
-                    <td>{e.salle}</td><td>{e.rangee}</td><td>{e.etage}</td><td>{e.numero}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--c-ink-muted)' }}>Aucune valeur.</p>
         )}
       </div>
     </div>
@@ -127,24 +58,15 @@ function EmplacementsSection() {
 }
 
 export default function Parametres() {
-  const [tab, setTab] = useState('ref');
-
   return (
-    <div className="page">
-      <div className="page-header"><h1>⚙️ Paramètres</h1></div>
-
-      <div className="flex-gap" style={{ marginBottom: 20 }}>
-        {[['ref','Référentiels'],['emplacements','Emplacements']].map(([k, l]) => (
-          <button
-            key={k}
-            className={`btn ${tab === k ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setTab(k)}
-          >{l}</button>
-        ))}
+    <div style={{ maxWidth: 900, margin: '0 auto', padding: 'var(--sp-8)' }}>
+      <h1 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, letterSpacing: '-0.02em', marginBottom: 'var(--sp-2)' }}>Paramètres</h1>
+      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--c-ink-muted)', marginBottom: 'var(--sp-8)', maxWidth: '60ch' }}>
+        Gérez les listes de référence utilisées dans les formulaires.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--sp-5)' }}>
+        {TYPES.map(t => <RefTypePanel key={t.key} type={t.key} label={t.label} />)}
       </div>
-
-      {tab === 'ref' && REF_TYPES.map(t => <RefSection key={t.key} type={t.key} label={t.label} />)}
-      {tab === 'emplacements' && <EmplacementsSection />}
     </div>
   );
 }
